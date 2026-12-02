@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using WarehouseInventory.API.DTOs;
 using WarehouseInventory.API.Services;
 using WarehouseInventory.API.Services.Results;
@@ -7,9 +8,11 @@ namespace WarehouseInventory.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Roles ="Admin")]
     public class ProductController(IProductService _productService) : ControllerBase
     {
         [HttpGet]
+        [AllowAnonymous]
         public async Task<ActionResult<IEnumerable<ProductDTO>>> GetProducts()
         {
             var products = await _productService.GetAllAsync();
@@ -17,6 +20,7 @@ namespace WarehouseInventory.API.Controllers
         }
 
         [HttpGet("{id:int}")]
+        [AllowAnonymous]
         public async Task<ActionResult<ProductDTO>> GetProduct([FromRoute]int id)
         {
             if(id <= 0)
@@ -43,6 +47,8 @@ namespace WarehouseInventory.API.Controllers
             {
                 case ProductCreateStatus.CategoryNotExists:
                     return NotFound($"Product with CategoryID {createProduct.CategoryId} was not found");
+                case ProductCreateStatus.Duplicate:
+                    return Conflict($"Product cannot have same 'SKU'");
                 case ProductCreateStatus.Success: 
                     return CreatedAtAction(nameof(GetProduct),new {id = productDto!.Id }, productDto);
                 default: return StatusCode(500);

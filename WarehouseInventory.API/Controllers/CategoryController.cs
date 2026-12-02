@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using WarehouseInventory.API.DTOs;
 using WarehouseInventory.API.Services;
 using WarehouseInventory.API.Services.Results;
@@ -7,15 +8,18 @@ namespace WarehouseInventory.API.Controllers
 {
     [Route("api/category")]
     [ApiController]
+    [Authorize(Roles ="Admin")]
     public class CategoryController(ICategoryService _categoryService) : ControllerBase
     {
         [HttpGet]
+        [AllowAnonymous]
         public async Task<ActionResult<IEnumerable<CategoryDTO>>> GetCategories()
         {
             var categories = await _categoryService.GetAllAsync();
             return Ok(categories);
         }
         [HttpGet("{id:int}")]
+        [AllowAnonymous]
         public async Task<ActionResult<CategoryDTO>> GetCategory(int id)
         {
             if(id <= 0)

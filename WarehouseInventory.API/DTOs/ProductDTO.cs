@@ -10,5 +10,6 @@
         public required int ReorderLevel { get; set; }
         public bool IsActive { get; set; } = true;
         public required int CategoryId { get; set; }
+        public required string CategoryName { get; set; }
     }
 }

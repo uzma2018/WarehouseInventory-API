@@ -1,4 +1,5 @@
 ﻿using AutoMapper;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using WarehouseInventory.API.Data;
 using WarehouseInventory.API.DTOs;
@@ -20,14 +21,14 @@ namespace WarehouseInventory.API.Services
 
         public async Task<IEnumerable<ProductDTO>> GetAllAsync()
         {
-            var products = await _db.Products.AsNoTracking().Where(p=>p.IsActive).ToListAsync();
+            var products = await _db.Products.AsNoTracking().Include(p=>p.Category).Where(p=>p.IsActive).ToListAsync();
             
             return _mapper.Map<IEnumerable<ProductDTO>>(products);
         }
 
         public async Task<ProductDTO?> GetAsync(int id)
         {
-            var product = await _db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id && p.IsActive);
+            var product = await _db.Products.AsNoTracking().Include(p => p.Category).FirstOrDefaultAsync(p => p.Id == id && p.IsActive);
             if (product == null )
             {
                 return null;
@@ -40,9 +41,8 @@ namespace WarehouseInventory.API.Services
             await using var transaction = await _db.Database.BeginTransactionAsync();
             try
             {
-                bool isCategoryExists = await _db.Categories.
-               AnyAsync(u => u.Id == createProduct.CategoryId);
-                if (!isCategoryExists)
+                var CategoryExists = await _db.Categories. FindAsync(createProduct.CategoryId);
+                if (CategoryExists == null)
                 {
                     return new ProductCreateResult
                     {
@@ -76,6 +76,16 @@ namespace WarehouseInventory.API.Services
                     ProductDTO = _mapper.Map<ProductDTO>(product)
                 };
             }
+            catch(DbUpdateException ex) 
+               when(ex.InnerException is SqlException sqlException
+               && (sqlException.Number == 2601 ||
+                   sqlException.Number == 2627))
+            {
+                return new ProductCreateResult
+                {
+                    Status = ProductCreateStatus.Duplicate
+                };
+            }
             catch
             {
                await transaction.RollbackAsync();
@@ -95,10 +105,8 @@ namespace WarehouseInventory.API.Services
                 };
             }
 
-            bool isCategoryExists = await _db.Categories
-                .AnyAsync(u=>u.Id == updateProduct.CategoryId);
-
-            if (!isCategoryExists)
+            var CategoryExists = await _db.Categories.FindAsync(updateProduct.CategoryId);
+            if (CategoryExists == null)
             {
                 return new ProductUpdateResult
                 {
@@ -107,8 +115,8 @@ namespace WarehouseInventory.API.Services
             }
             product.Name = updateProduct.Name.Trim();
             product.Price = updateProduct.Price;
-            product.Price = updateProduct.ReorderLevel;
-            product.Price = updateProduct.CategoryId;
+            product.ReorderLevel = updateProduct.ReorderLevel;
+            product.CategoryId = updateProduct.CategoryId;
             product.UpdatedAtUtc = DateTime.UtcNow;
 
             await _db.SaveChangesAsync();

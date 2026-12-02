@@ -3,6 +3,7 @@
     public enum ProductCreateStatus
     {
         Success,
-        CategoryNotExists
+        CategoryNotExists,
+        Duplicate
     }
 }

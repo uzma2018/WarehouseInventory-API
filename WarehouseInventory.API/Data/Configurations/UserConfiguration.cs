@@ -8,14 +8,22 @@ namespace WarehouseInventory.API.Data.Configurations
     {
         public void Configure(EntityTypeBuilder<User> modelBuilder)
         {
-            modelBuilder.HasIndex(u => u.UserName).IsUnique();
-            modelBuilder.Property(u => u.UserName).HasMaxLength(50);
+            modelBuilder.HasIndex(u => u.Email).IsUnique();
+            modelBuilder.Property(u => u.Email)
+                .HasMaxLength(254)
+                .IsRequired();
 
-            modelBuilder.Property(u => u.Name).HasMaxLength(100);
+            modelBuilder.Property(u => u.Name)
+                .HasMaxLength(100)
+                .IsRequired();
 
-            modelBuilder.Property(u => u.PasswordHash).HasMaxLength(500);
+            modelBuilder.Property(u => u.PasswordHash)
+                .HasMaxLength(500)
+                .IsRequired();
 
-            modelBuilder.Property(u => u.Role).HasMaxLength(50);
+            modelBuilder.Property(u => u.Role)
+                .HasMaxLength(50)
+                 .IsRequired();
 
         }
     }

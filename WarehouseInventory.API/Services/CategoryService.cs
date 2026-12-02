@@ -1,4 +1,5 @@
 ﻿using AutoMapper;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using WarehouseInventory.API.Data;
 using WarehouseInventory.API.DTOs;
@@ -54,14 +55,27 @@ namespace WarehouseInventory.API.Services
 
             };
 
-            await _db.AddAsync(category);
-            await _db.SaveChangesAsync();
-
-            return new CategoryCreateResult
+            try
             {
-                Status = CategoryCreateStatus.Success,
-                CategoryDTO = _mapper.Map<CategoryDTO>(category)
-            };
+                await _db.AddAsync(category);
+                await _db.SaveChangesAsync();
+
+                return new CategoryCreateResult
+                {
+                    Status = CategoryCreateStatus.Success,
+                    CategoryDTO = _mapper.Map<CategoryDTO>(category)
+                };
+            }
+            catch (DbUpdateException ex) 
+               when(ex.InnerException is SqlException sqlException
+               && (sqlException.Number == 2601 || 
+                   sqlException.Number == 2627))
+            {
+                return new CategoryCreateResult
+                {
+                    Status = CategoryCreateStatus.NameExists
+                };
+            }
         }
 
         public async Task<CategoryUpdateResult> UpdateAsync(
@@ -100,13 +114,26 @@ namespace WarehouseInventory.API.Services
             category.Description = updateCategory.Description;
             category.UpdatedAtUtc = DateTime.UtcNow;
 
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
 
-            return new CategoryUpdateResult 
-            { 
-                Status = CategoryUpdateStatus.Success,
-                CategoryDTO = _mapper.Map<CategoryDTO>(category)
-            };
+                return new CategoryUpdateResult
+                {
+                    Status = CategoryUpdateStatus.Success,
+                    CategoryDTO = _mapper.Map<CategoryDTO>(category)
+                };
+            }
+            catch (DbUpdateException ex)
+               when(ex.InnerException is SqlException sqlException
+                   && (sqlException.Number  == 2601 || 
+                       sqlException.Number == 2627))
+            {
+                return new CategoryUpdateResult
+                {
+                    Status = CategoryUpdateStatus.DuplicateName
+                };
+            }
         }
 
         public async Task<CategoryDeleteStatus> DeleteAsync(int id)

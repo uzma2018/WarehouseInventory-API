@@ -13,6 +13,10 @@ namespace WarehouseInventory.API.Data.Configurations
                 .HasMaxLength(30);
 
 
+            modelBuilder.Property(u => u.Reason)
+                .HasMaxLength(300);
+
+
             modelBuilder.HasOne(u=>u.Product)
                 .WithMany(u=>u.StockTransactions)
                 .HasForeignKey(u=>u.ProductId)
