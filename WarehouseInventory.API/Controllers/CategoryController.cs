@@ -6,35 +6,46 @@ using WarehouseInventory.API.Services.Results;
 
 namespace WarehouseInventory.API.Controllers
 {
+    [Authorize(Roles = "Admin")]
     [Route("api/category")]
     [ApiController]
-    [Authorize(Roles ="Admin")]
     public class CategoryController(ICategoryService _categoryService) : ControllerBase
     {
-        [HttpGet]
         [AllowAnonymous]
-        public async Task<ActionResult<IEnumerable<CategoryDTO>>> GetCategories()
+        [HttpGet]
+        [ProducesResponseType(typeof(ApiResponse<IEnumerable<CategoryDTO>>),StatusCodes.Status200OK)]
+
+        public async Task<ActionResult<ApiResponse<IEnumerable<CategoryDTO>>>> GetCategories()
         {
             var categories = await _categoryService.GetAllAsync();
-            return Ok(categories);
+            var response = ApiResponse<IEnumerable<CategoryDTO>>.Ok("Records are retrieved successfully",categories);
+            return Ok(response);
         }
-        [HttpGet("{id:int}")]
+
         [AllowAnonymous]
-        public async Task<ActionResult<CategoryDTO>> GetCategory(int id)
+        [HttpGet("{id:int}")]
+        [ProducesResponseType(typeof(ApiResponse<CategoryDTO>),StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>),StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse<object>),StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<ApiResponse<CategoryDTO>>> GetCategory(int id)
         {
             if(id <= 0)
             {
-                return BadRequest("Category ID must be greater than zero");
+                return BadRequest(ApiResponse<object>.BadRequest("Category ID must be greater than zero"));
             }
             var category= await _categoryService.GetByIdAsync(id);
             if(category == null)
             {
-                return NotFound($"Category with ID {id} was not found");
+                return NotFound(ApiResponse<object>.NotFound($"Category with ID {id} was not found"));
             }
-            return Ok(category);
+            return Ok(ApiResponse<CategoryDTO>.Ok("Category retrieved successfully",category));
         }
         [HttpPost]
-        public async Task<ActionResult<CategoryDTO>> CreateCategory(CreateCategoryDTO createCategory)
+        [ProducesResponseType(typeof(ApiResponse<CategoryDTO>),StatusCodes.Status201Created)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status500InternalServerError)]
+        public async Task<ActionResult<ApiResponse<CategoryDTO>>> CreateCategory(CreateCategoryDTO createCategory)
         {
             var result = await _categoryService.CreateAsync(createCategory);
 
@@ -44,25 +55,33 @@ namespace WarehouseInventory.API.Controllers
             switch (result.Status)
             {
                 case CategoryCreateStatus.NameExists :
-                    return Conflict(
-                        $"A category with the name '{createCategory.Name}' already exists");
+                    return Conflict(ApiResponse<object>.Conflict(
+                        $"A category with the name '{createCategory.Name}' already exists"));
 
                 case CategoryCreateStatus.Success:
                     return CreatedAtAction(
                         nameof(GetCategory),
                         new { id = categoryDto!.Id },
-                        categoryDto);
+                        ApiResponse<CategoryDTO>.Created("Category created successfully",categoryDto));
 
                 default:
-                    return StatusCode(500);
+                    return StatusCode(500, 
+                        ApiResponse<object>.Error(500,"An error occured while creating category"));
             }
         }
+
         [HttpPut("{id:int}")]
-        public async Task<ActionResult<CategoryDTO>> UpdateCategory(int id,UpdateCategoryDTO updateCategory)
+        [ProducesResponseType(typeof(ApiResponse<CategoryDTO>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status500InternalServerError)]
+        public async Task<ActionResult<ApiResponse<CategoryDTO>>> UpdateCategory(int id,UpdateCategoryDTO updateCategory)
         {
             if (id <= 0) 
             {
-                return BadRequest("Category ID must be greater than zero");
+                return BadRequest(ApiResponse<object>.BadRequest("Category ID must be greater than zero"));
             }
 
             var result = await _categoryService.UpdateAsync(id, updateCategory);
@@ -70,34 +89,43 @@ namespace WarehouseInventory.API.Controllers
             switch(result.Status)
             {
                 case CategoryUpdateStatus.NotFound:
-                    return NotFound($"Category with ID {id} was not found");
+                    return NotFound(ApiResponse<object>.NotFound($"Category with ID {id} was not found"));
                 case CategoryUpdateStatus.DuplicateName:
-                    return Conflict(
-                       $"A category with the name '{updateCategory.Name}' already exists");
+                    return Conflict(ApiResponse<object>.Conflict(
+                       $"A category with the name '{updateCategory.Name}' already exists"));
                 case CategoryUpdateStatus.Success:
-                    return Ok(result.CategoryDTO);
+                    return Ok(ApiResponse<CategoryDTO>.Ok("Category updated successfully",result.CategoryDTO));
                 default:
-                    return StatusCode(500);
+                    return StatusCode(500,
+                        ApiResponse<object>.Error(500, "An error occured while updating category"));
             }
         }
+
         [HttpDelete("{id:int}")]
-        public async Task<ActionResult> DeleteCategory(int id)
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status500InternalServerError)]
+        public async Task<ActionResult<ApiResponse<object>>> DeleteCategory(int id)
         {
             if (id <= 0) 
             {
-                return BadRequest("Category ID must be greater than zero");
+                return BadRequest(ApiResponse<object>.BadRequest("Category ID must be greater than zero"));
             }
 
             var result = await _categoryService.DeleteAsync(id);
 
             return result switch
             {
-                CategoryDeleteStatus.NotFound => NotFound($"Category with ID {id} was not found"),
-                CategoryDeleteStatus.HasProducts => Conflict(
+                CategoryDeleteStatus.NotFound => NotFound(ApiResponse<object>.NotFound($"Category with ID {id} was not found")),
+                CategoryDeleteStatus.HasProducts => Conflict(ApiResponse<object>.Conflict(
                                     "Cannot delete this category because " +
-                                    "it is currently linked to active products"),
-                CategoryDeleteStatus.Success => NoContent(),
-                _ => StatusCode(500),
+                                    "it is currently linked to products")),
+                CategoryDeleteStatus.Success => Ok(ApiResponse<object>.Ok("Category deleted successfully")),
+                _ => StatusCode(500,
+                        ApiResponse<object>.Error(500, "An error occured while deleting category"))
             };
         }
     }
